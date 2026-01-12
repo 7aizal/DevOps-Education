@@ -1,0 +1,43 @@
+name: Automating image push to Dockerhub
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:   # allows manual trigger from GitHub UI
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 🧾 Step 1: Checkout repo code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 🔐 Step 2: Log in to Docker Hub
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 🧱 Step 3: Build and push image to DockerHub
+      - name: Build and Publish
+        run: |
+          registry="${{ secrets.DOCKERHUB_USERNAME }}"
+          sha=$(git rev-parse --short HEAD)
+          image_name="cicd-test"
+          primary_tag="${registry}/${image_name}:${sha}"
+          latest_tag="${registry}/${image_name}:latest"
+
+          echo "🛠️ Building image: $primary_tag"
+          docker build -t $primary_tag -t $latest_tag -f Dockerfile .
+          
+          echo "🚀 Pushing images to Docker Hub..."
+          docker push $primary_tag
+          docker push $latest_tag
+
+          echo "✅ Successfully pushed both tags:"
+          echo " - $primary_tag"
+          echo " - $latest_tag"

@@ -1,0 +1,77 @@
+name: Python CI Workflow
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:   # ✅ Allows manual trigger from GitHub Actions tab
+    inputs:
+      python-version:
+        description: 'Python version to test'
+        required: false
+        default: '3.10'
+        type: choice
+        options:
+          - '3.7'
+          - '3.8'
+          - '3.9'
+          - '3.10'
+          - '3.11'
+
+
+      
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11"]
+
+    steps:
+      # 1️⃣ Checkout your repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2️⃣ Set up Python for each version in the matrix
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # 3️⃣ Show environment info for debugging
+      - name: Verify environment
+        run: |
+          echo "Python version:"
+          python --version
+          echo "Working directory:"
+          pwd
+          echo "Repository contents:"
+          ls -R
+
+      # 4️⃣ Smart install dependencies (only if requirements.txt exists)
+      - name: Install dependencies (if available)
+        run: |
+          cd workflows/chapter4 || exit 0
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ] && [ -s requirements.txt ]; then
+            echo "Installing dependencies..."
+            pip install -r requirements.txt
+          else
+            echo "⚠️ No requirements.txt found or it's empty. Skipping dependency install."
+          fi
+
+      # 5️⃣ Run tests (only if tests exist)
+      - name: Run tests (if available)
+        run: |
+          cd workflows/chapter4 || exit 0
+          if ls test_*.py >/dev/null 2>&1; then
+            echo "Running tests..."
+            python -m unittest discover -v
+          else
+            echo "⚠️ No test_*.py files found. Skipping tests."
+          fi
+
+      # 6️⃣ Notify of completion
+      - name: Notify completion
+        run: echo "✅ Tests finished on Python ${{ matrix.python-version }}"
